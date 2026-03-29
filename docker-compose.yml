@@ -1,0 +1,15 @@
+services:
+  poly-okx-suite:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: poly-okx-suite
+    restart: unless-stopped
+    ports:
+      - "5008:5008"
+    volumes:
+      - ./Polymarket/data:/app/Polymarket/data
+      - ./okx-short-long-sol/logs:/app/okx-short-long-sol/logs
+      - ./okx-short-long-sol/.env:/app/okx-short-long-sol/.env
+    working_dir: /app/Polymarket
+    command: ["python", "app.py"]

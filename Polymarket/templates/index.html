@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>hoot-news 预测分析系统 — 期货 & 中国股市</title>
+    <meta name="description" content="基于 hoot-news 热门预测市场数据，结合 AI 大模型，预测国际期货走势及中国股市板块影响">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>">
+</head>
+
+<body>
+    <div class="app-layout">
+        <!-- ========== 侧边栏 ========== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <div class="logo-icon">🔮</div>
+                    <div>
+                        <h1>PolyPredict</h1>
+                        <div class="subtitle">hoot-news AI 分析</div>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span>分析看板</span>
+                </div>
+                <div class="nav-item" data-page="events">
+                    <span class="nav-icon">🌐</span>
+                    <span>hoot-news 事件</span>
+                    <span class="nav-badge" id="events-count">0</span>
+                </div>
+                <div class="nav-item" data-page="futures">
+                    <span class="nav-icon">📈</span>
+                    <span>期货预测</span>
+                </div>
+                <div class="nav-item" data-page="sectors">
+                    <span class="nav-icon">🏭</span>
+                    <span>中国板块</span>
+                </div>
+                <div class="nav-item" data-page="history">
+                    <span class="nav-icon">📜</span>
+                    <span>分析历史</span>
+                </div>
+                <div class="nav-item" data-page="trading">
+                    <span class="nav-icon">🎛️</span>
+                    <span>交易控制</span>
+                </div>
+                <div class="nav-item" data-page="settings">
+                    <span class="nav-icon">⚙️</span>
+                    <span>系统设置</span>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div style="margin-bottom:6px;font-weight:600;color:var(--text-secondary)">PolyPredict v1.0</div>
+                <div>数据来源: hoot-news</div>
+                <div>仅供参考，不构成投资建议</div>
+            </div>
+        </aside>
+
+        <!-- ========== 主内容 ========== -->
+        <main class="main-content">
+            <!-- Toast 通知容器 -->
+            <div id="toast-container" class="toast-container"></div>
+
+            <!-- ===== Dashboard 页面 ===== -->
+            <div id="page-dashboard" class="page-view active">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">📊 分析看板</h2>
+                        <div class="page-subtitle">基于 hoot-news 预测市场数据的 AI 分析</div>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-outline btn-sm" onclick="sendReportDingtalk()">📤 推送钉钉</button>
+                        <button class="btn btn-primary" id="btn-analyze" onclick="triggerAnalysis()">🚀 开始分析</button>
+                    </div>
+                </div>
+
+                <!-- 调度器状态 -->
+                <div class="analysis-status" id="scheduler-indicator" style="display:none">
+                    <span class="pulse-dot"></span>
+                </div>
+
+                <!-- 统计卡片 -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">🌐</div>
+                        <div class="stat-value" id="stat-events">-</div>
+                        <div class="stat-label">活跃事件数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-value" id="stat-volume">-</div>
+                        <div class="stat-label">累计总交易量</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-value" id="stat-volume-24h">-</div>
+                        <div class="stat-label">24h 交易量</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💧</div>
+                        <div class="stat-value" id="stat-liquidity">-</div>
+                        <div class="stat-label">平均流动性</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🕒</div>
+                        <div class="stat-value" id="stat-reports" style="font-size:1.1rem">-</div>
+                        <div class="stat-label">最近分析时间</div>
+                    </div>
+                </div>
+
+                <!-- 分析报告内容 -->
+                <div id="dashboard-report">
+                    <div class="empty-state">
+                        <div class="empty-icon">🔮</div>
+                        <h3>等待加载...</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Polymarket 事件页面 ===== -->
+            <div id="page-events" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">🌐 hoot-news 热门事件</h2>
+                        <div class="page-subtitle">实时获取与金融/地缘/大宗商品相关的预测市场</div>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-outline btn-sm btn-refresh" onclick="refreshEvents()">
+                            <span class="refresh-icon">🔄</span> 刷新
+                        </button>
+                    </div>
+                </div>
+                <div id="events-container">
+                    <div class="empty-state">
+                        <div class="loading-spinner"></div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 期货预测页面 ===== -->
+            <div id="page-futures" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">📈 国际期货走势预测</h2>
+                        <div class="page-subtitle">基于 hoot-news 事件概率变化的期货方向判断</div>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-primary btn-sm" onclick="triggerAnalysis()">🔄 重新分析</button>
+                    </div>
+                </div>
+                <div id="futures-container">
+                    <div class="empty-state">
+                        <div class="empty-icon">📈</div>
+                        <h3>加载中...</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 中国板块页面 ===== -->
+            <div id="page-sectors" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">🏭 中国股市板块影响</h2>
+                        <div class="page-subtitle">期货走势传导至 A 股板块的影响评估与个股推荐</div>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-primary btn-sm" onclick="triggerAnalysis()">🔄 重新分析</button>
+                    </div>
+                </div>
+                <div id="sectors-container">
+                    <div class="empty-state">
+                        <div class="empty-icon">🏭</div>
+                        <h3>加载中...</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 历史记录页面 ===== -->
+            <div id="page-history" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">📜 分析历史</h2>
+                        <div class="page-subtitle">持续跟踪分析结果，回顾历史预测</div>
+                    </div>
+                </div>
+                <div id="history-container">
+                    <div class="empty-state">
+                        <div class="loading-spinner"></div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 交易控制页面 ===== -->
+            <div id="page-trading" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">🎛️ 交易控制</h2>
+                        <div class="page-subtitle">查看 BTC 信号、自动交易状态，并手动控制 OKX 联动</div>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-outline btn-sm" onclick="refreshTradingControl()">🔄 刷新状态</button>
+                        <button class="btn btn-primary btn-sm" onclick="triggerAnalysis()">🚀 重新分析</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid trading-stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">🪙</div>
+                        <div class="stat-value" id="trading-btc-direction">-</div>
+                        <div class="stat-label">最新 BTC 信号</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🤖</div>
+                        <div class="stat-value" id="trading-current-mode">-</div>
+                        <div class="stat-label">当前交易模式</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🧠</div>
+                        <div class="stat-value" id="trading-confidence">-</div>
+                        <div class="stat-label">信号置信度</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⚙️</div>
+                        <div class="stat-value" id="trading-automation-enabled">-</div>
+                        <div class="stat-label">自动交易</div>
+                    </div>
+                </div>
+
+                <div class="trading-layout">
+                    <div class="trading-main">
+                        <div class="card trading-panel-card">
+                            <div class="card-header">
+                                <h3>📡 联动状态</h3>
+                            </div>
+                            <div class="card-body" id="trading-status-panel">
+                                <div class="empty-state">
+                                    <div class="loading-spinner"></div>
+                                    <p>加载交易状态中...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card trading-panel-card">
+                            <div class="card-header">
+                                <h3>🪙 最新 BTC 信号</h3>
+                            </div>
+                            <div class="card-body" id="trading-signal-panel">
+                                <div class="empty-state">
+                                    <div class="loading-spinner"></div>
+                                    <p>加载信号中...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="trading-side">
+                        <div class="card trading-panel-card">
+                            <div class="card-header">
+                                <h3>🎮 手动控制</h3>
+                            </div>
+                            <div class="card-body">
+                                <div class="trade-ideas-list">
+                                    <button class="btn btn-primary" onclick="syncTrading(false)">🔁 按当前开关同步</button>
+                                    <button class="btn btn-outline" onclick="syncTrading(true)">⚡ 强制按最新信号执行</button>
+                                    <button class="btn btn-outline" onclick="stopTrading(false)">🛑 停止全部程序</button>
+                                    <button class="btn btn-danger" onclick="stopTrading(true)">⛔ 停止并尝试平仓</button>
+                                </div>
+                                <div class="trading-note">
+                                    `强制同步` 会忽略自动交易开关，直接按最新 BTC 信号执行，请谨慎使用。
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card trading-panel-card">
+                            <div class="card-header">
+                                <h3>🧾 运行信息</h3>
+                            </div>
+                            <div class="card-body" id="trading-runtime-panel">
+                                <div class="empty-state">
+                                    <div class="loading-spinner"></div>
+                                    <p>加载中...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 设置页面 ===== -->
+            <div id="page-settings" class="page-view">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">⚙️ 系统设置</h2>
+                        <div class="page-subtitle">配置 LLM 接口、钉钉推送和定时任务</div>
+                    </div>
+                </div>
+
+                <!-- LLM 设置 -->
+                <div class="settings-section">
+                    <h3>🤖 大模型 API 配置</h3>
+                    <div class="form-group">
+                        <label>API Base URL</label>
+                        <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1">
+                    </div>
+                    <div class="form-group">
+                        <label>API Key</label>
+                        <input type="password" id="llm-api-key" placeholder="sk-...">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>模型名称</label>
+                            <input type="text" id="llm-model" placeholder="gpt-4o-mini">
+                        </div>
+                        <div class="form-group">
+                            <label>Temperature</label>
+                            <input type="number" id="llm-temperature" min="0" max="2" step="0.1" value="0.7">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>最大 Token 数</label>
+                        <input type="number" id="llm-max-tokens" min="1024" max="32768" value="4096">
+                    </div>
+                    <button class="btn btn-primary" onclick="saveSettings('llm')">💾 保存 LLM 配置</button>
+                </div>
+
+                <!-- 钉钉设置 -->
+                <div class="settings-section">
+                    <h3>🔔 钉钉 Webhook 配置</h3>
+                    <div class="form-group">
+                        <label>Webhook URL</label>
+                        <input type="text" id="dingtalk-url"
+                            placeholder="https://oapi.dingtalk.com/robot/send?access_token=...">
+                    </div>
+                    <div class="form-group">
+                        <label>签名密钥 (Secret)</label>
+                        <input type="password" id="dingtalk-secret" placeholder="SEC...">
+                    </div>
+                    <div class="form-group">
+                        <div class="toggle-wrapper">
+                            <label class="toggle">
+                                <input type="checkbox" id="dingtalk-enabled">
+                                <span class="slider"></span>
+                            </label>
+                            <span>启用自动推送</span>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:12px">
+                        <button class="btn btn-primary" onclick="saveSettings('dingtalk')">💾 保存钉钉配置</button>
+                        <button class="btn btn-outline" onclick="testDingtalk()">📤 发送测试消息</button>
+                    </div>
+                </div>
+
+                <!-- 自动交易设置 -->
+                <div class="settings-section">
+                    <h3>🎛️ 自动交易联动配置</h3>
+                    <div class="form-group">
+                        <div class="toggle-wrapper">
+                            <label class="toggle">
+                                <input type="checkbox" id="trading-enabled">
+                                <span class="slider"></span>
+                            </label>
+                            <span>启用 BTC 信号自动控制 OKX 机器人</span>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>信号品种</label>
+                            <input type="text" id="trading-symbol" placeholder="BTC">
+                        </div>
+                        <div class="form-group">
+                            <label>最低置信度阈值</label>
+                            <input type="number" id="trading-confidence-threshold" min="0" max="100" value="60">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>OKX 项目路径</label>
+                        <input type="text" id="trading-okx-path"
+                            placeholder="留空则默认使用根目录同级的 okx-short-long-sol">
+                    </div>
+                    <div class="form-group">
+                        <div class="toggle-wrapper">
+                            <label class="toggle">
+                                <input type="checkbox" id="trading-flatten-switch">
+                                <span class="slider"></span>
+                            </label>
+                            <span>多空切换前尝试平仓</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="toggle-wrapper">
+                            <label class="toggle">
+                                <input type="checkbox" id="trading-flatten-neutral">
+                                <span class="slider"></span>
+                            </label>
+                            <span>震荡时尝试平仓</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveSettings('trading')">💾 保存交易联动配置</button>
+                </div>
+
+                <!-- 调度器设置 -->
+                <div class="settings-section">
+                    <h3>⏰ 定时任务配置</h3>
+                    <div class="form-group">
+                        <label>分析间隔 (分钟)</label>
+                        <input type="number" id="scheduler-interval" min="10" max="1440" value="60">
+                    </div>
+                    <div class="form-group">
+                        <div class="toggle-wrapper">
+                            <label class="toggle">
+                                <input type="checkbox" id="scheduler-toggle" onchange="toggleScheduler()">
+                                <span class="slider"></span>
+                            </label>
+                            <span>启用定时自动分析</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" onclick="saveSettings('scheduler')">💾 保存调度配置</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js?v=1.0.1"></script>
+</body>
+
+</html>
